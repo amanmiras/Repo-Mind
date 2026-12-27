@@ -39,7 +39,7 @@ Rules:
 1. Base your analysis on the provided source code.
 2. Identify the file and function that need changing.
 3. Reply with only a JSON object in this form:
-{"explanation": "...", "edits": [{"file": "...", "name": "...", "new_code": "..."}]}
+{"Explanation": "...", "edits": [{"file": "...", "name": "...", "new_code": "..."}]}
 4. "file" and "name" must match the retrieved context. "new_code" is the complete corrected function.
 5. Do not claim that tests passed unless they were actually run.
 6. If the context is insufficient, state what additional code is needed.
