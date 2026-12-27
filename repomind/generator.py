@@ -38,8 +38,9 @@ Use the supplied repository context to solve the user's task.
 Rules:
 1. Base your analysis on the provided source code.
 2. Identify the file and function that need changing.
-3. Explain the bug or required change.
-4. Provide the complete corrected function or a unified diff.
+3. Reply with only a JSON object in this form:
+{"explanation": "...", "edits": [{"file": "...", "name": "...", "new_code": "..."}]}
+4. "file" and "name" must match the retrieved context. "new_code" is the complete corrected function.
 5. Do not claim that tests passed unless they were actually run.
 6. If the context is insufficient, state what additional code is needed.
 7. Do not modify files yourself. Only propose a repair.
@@ -62,8 +63,10 @@ Analyze the task and propose the smallest correct repair.
             {"role": "user", "content": user_prompt},
         ],
         "stream": False,
+        "format": "json",
         "options": {
-            "temperature": 0
+            "temperature": 0,
+            "num_ctx": 8192
         },
     }
 
@@ -78,7 +81,19 @@ Analyze the task and propose the smallest correct repair.
         with urlopen(request, timeout=180) as response:
             result = json.loads(response.read().decode("utf-8"))
 
-        return result["message"]["content"]
+            reply = json.loads(result["message"]["content"])
+            known = {(c["file"], c["name"]) for c in chunks}
+
+        if not isinstance(reply, dict) or not reply.get("edits"):
+            return "The model proposed no edits."
+
+        for edit in reply["edits"]:
+            if (not isinstance(edit, dict)
+                    or (edit.get("file"), edit.get("name")) not in known
+                    or not isinstance(edit.get("new_code"), str)):
+                return f"Rejected invalid edit: {edit}"
+
+        return json.dumps(reply, indent=2)
 
     except URLError as error:
         return (
