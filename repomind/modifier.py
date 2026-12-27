@@ -39,7 +39,7 @@ def replace_definition(source, name, new_code):
     indent = " " * node.col_offset
     lines[start - 1:node.end_lineno] = textwrap.indent(new_code, indent).split("\n")
     result = "\n".join(lines)
-    ast.parse(result)  # the whole file must still be valid Python
+    ast.parse(result) 
     return result
 
 
