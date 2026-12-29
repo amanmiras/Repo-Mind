@@ -16,28 +16,12 @@ def is_test_file(name):
     return "tests" in path.parts or path.name.startswith("test_")
 
 
-def show_result(reply, copy, summary):
-    """Print the fix in plain language."""
-    # The model sometimes writes the key with a capital E.
-    explanation = reply.get("explanation") or reply.get("Explanation")
-    print("\nWHAT WAS WRONG")
-    print(explanation or "No explanation given.")
-
-    for edit in reply["edits"]:
-        print(f"\nCORRECTED CODE ({edit['file']}, {edit['name']})\n")
-        print(edit["new_code"])
-
-    print(f"\nTEST RESULT: {summary}")
-    print(f"\nThe corrected copy is saved in:\n{copy}")
-    print("Your original files were not changed.")
-
-
 def repair(repo_path, task):
-    """Return True if a fix passes validation."""
+    """Return a dictionary describing what happened."""
     prompt = task
+    log = []
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        print(f"Working on a fix (attempt {attempt} of {MAX_ATTEMPTS})...")
         answer = generate_repair(repo_path, prompt)
 
         try:
@@ -48,19 +32,29 @@ def repair(repo_path, task):
                 raise ValueError("Test files must not be edited.")
             copy, diff = apply_edits(repo_path, edits)
         except json.JSONDecodeError:
-            print(answer)
             error = answer
+            log.append(f"Attempt {attempt}: {answer}")
         except (ValueError, SyntaxError, OSError) as problem:
-            print(f"Could not apply the edit: {problem}")
             error = str(problem)
+            log.append(f"Attempt {attempt}: could not apply the edit: {error}")
         else:
             passed, output = validate(copy)
             lines = output.strip().splitlines()
             summary = lines[-1] if lines else "No output."
+            log.append(f"Attempt {attempt}: {summary}")
             if passed:
-                show_result(reply, copy, summary)
-                return True
-            print(f"That fix did not pass the tests: {summary}")
+                return {
+                    "success": True,
+                    # The model sometimes writes the key with a capital E.
+                    "explanation": reply.get("explanation")
+                    or reply.get("Explanation")
+                    or "No explanation given.",
+                    "edits": edits,
+                    "diff": diff,
+                    "summary": summary,
+                    "copy_path": str(copy),
+                    "log": log,
+                }
             error = f"{diff}\n{output}"
 
         # Give the model the latest error on the next attempt.
@@ -69,8 +63,23 @@ def repair(repo_path, task):
             "Give a corrected fix."
         )
 
-    print("\nNo passing fix found. The original project was not changed.")
-    return False
+    return {"success": False, "log": log}
+
+
+def show_result(result):
+    """Print the result in plain language."""
+    if not result["success"]:
+        print("No passing fix found.")
+        print("\n".join(result["log"]))
+    else:
+        print("\nWHAT WAS WRONG")
+        print(result["explanation"])
+        for edit in result["edits"]:
+            print(f"\nCORRECTED CODE ({edit['file']}, {edit['name']})\n")
+            print(edit["new_code"])
+        print(f"\nTEST RESULT: {result['summary']}")
+        print(f"\nThe corrected copy is saved in:\n{result['copy_path']}")
+    print("Your original files were not changed.")
 
 
 def main():
@@ -78,8 +87,10 @@ def main():
         print('Usage: py -m repomind.agent <repository_path> "<task>"')
         raise SystemExit(1)
 
-    passed = repair(sys.argv[1], " ".join(sys.argv[2:]))
-    raise SystemExit(0 if passed else 1)
+    print("Working on a fix...")
+    result = repair(sys.argv[1], " ".join(sys.argv[2:]))
+    show_result(result)
+    raise SystemExit(0 if result["success"] else 1)
 
 
 if __name__ == "__main__":
