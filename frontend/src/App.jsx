@@ -12,11 +12,31 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [backup, setBackup] = useState("");
+
+  async function applyFix() {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: result.run_id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Request failed.");
+      setBackup(data.backup_path);
+    } catch (problem) {
+      setError(`Could not apply the fix: ${problem.message}`);
+    }
+    setLoading(false);
+  }
 
   async function runRepair() {
     setLoading(true);
     setError("");
     setResult(null);
+    setBackup("");
     try {
       const response = await fetch("/repair", {
         method: "POST",
@@ -55,7 +75,7 @@ export default function App() {
         {loading ? "Working..." : "Run"}
       </button>
 
-      {error && <p className="fail">{error}</p>}
+      {error && !result && <p className="fail">{error}</p>}
 
       {result && !result.success && (
         <section>
@@ -82,7 +102,16 @@ export default function App() {
           <h2>Test result</h2>
           <p className="pass">{result.summary}</p>
           <p>Corrected copy: <code>{result.copy_path}</code></p>
-          <p>Your original files were not changed.</p>
+
+          {backup ? (
+            <p className="pass">Applied to your project. Backup saved in: <code>{backup}</code></p>
+          ) : (
+            <>
+              <p>Your original files have not been changed yet.</p>
+              <button onClick={applyFix} disabled={loading}>Apply to my project</button>
+              {error && <p className="fail">{error}</p>}
+            </>
+          )}
         </section>
       )}
     </main>

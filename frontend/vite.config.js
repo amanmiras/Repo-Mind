@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Forward /repair to the FastAPI backend.
-    proxy: { "/repair": "http://127.0.0.1:8000" },
+    // Forward requests to the FastAPI backend.
+    proxy: { "/repair": "http://127.0.0.1:8000", "/apply": "http://127.0.0.1:8000" },
   },
 });
