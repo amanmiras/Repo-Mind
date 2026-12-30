@@ -44,6 +44,7 @@ Rules:
 5. Do not claim that tests passed unless they were actually run.
 6. If the context is insufficient, state what additional code is needed.
 7. Do not modify files yourself. Only propose a repair.
+8. Keep all existing comments and docstrings unless they are wrong.
 """
 
     user_prompt = f"""
