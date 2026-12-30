@@ -66,12 +66,12 @@ export default function App() {
         <textarea
           rows="3"
           value={task}
-          placeholder="Fix the bug in the discount calculation"
+          placeholder="Leave empty to fix failing tests"
           onChange={(e) => setTask(e.target.value)}
         />
       </label>
 
-      <button onClick={runRepair} disabled={loading || !repoPath.trim() || !task.trim()}>
+      <button onClick={runRepair} disabled={loading || !repoPath.trim()}>
         {loading ? "Working..." : "Run"}
       </button>
 
