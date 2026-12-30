@@ -7,7 +7,7 @@ from pathlib import Path
 from .applier import file_hash
 from .generator import generate_repair
 from .modifier import apply_edits
-from .validator import validate
+from .validator import check_syntax, validate
 
 MAX_ATTEMPTS = 3
 
@@ -17,8 +17,28 @@ def is_test_file(name):
     return "tests" in path.parts or path.name.startswith("test_")
 
 
+def find_errors(repo_path):
+    """Run the checks on a copy and turn the failures into a task."""
+    copy, _ = apply_edits(repo_path, [])  # no edits: just a safe copy
+
+    errors = check_syntax(copy)
+    if errors:
+        raise ValueError(f"Syntax errors cannot be fixed yet: {errors[0]}")
+
+    passed, output = validate(copy)
+    if passed:
+        raise ValueError("All tests pass. Describe the change you want.")
+    if "no tests ran" in output:
+        raise ValueError("No tests found. Describe the change you want.")
+
+    return f"Fix the code so these failing tests pass:\n{output[-1500:]}"
+
+
 def repair(repo_path, task):
     """Return a dictionary describing what happened."""
+    if not task.strip():
+        task = find_errors(repo_path)
+
     prompt = task
     log = []
 
@@ -90,12 +110,16 @@ def show_result(result):
 
 
 def main():
-    if len(sys.argv) < 3:
-        print('Usage: py -m repomind.agent <repository_path> "<task>"')
+    if len(sys.argv) < 2:
+        print('Usage: py -m repomind.agent <repository_path> ["<task>"]')
         raise SystemExit(1)
 
     print("Working on a fix...")
-    result = repair(sys.argv[1], " ".join(sys.argv[2:]))
+    try:
+        result = repair(sys.argv[1], " ".join(sys.argv[2:]))
+    except (ValueError, OSError) as error:
+        print(error)
+        raise SystemExit(1)
     show_result(result)
     raise SystemExit(0 if result["success"] else 1)
 

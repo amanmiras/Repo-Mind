@@ -17,13 +17,13 @@ pending = {}
 
 class RepairRequest(BaseModel):
     repo_path: str
-    task: str
+    task: str = ""
 
 
 @app.post("/repair")
 def run_repair(request: RepairRequest):
-    if not request.repo_path.strip() or not request.task.strip():
-        raise HTTPException(400, "Project path and task are required.")
+    if not request.repo_path.strip():
+        raise HTTPException(400, "Project path is required.")
     try:
         result = repair(request.repo_path, request.task)
         if result["success"]:
