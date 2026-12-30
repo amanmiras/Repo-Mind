@@ -75,3 +75,5 @@ The model is downloaded separately and is not included in this repository.
 ## Status
 
 MVP under active development.
+
+py -m uvicorn repomind.api:app --reload --reload-dir repomind
