@@ -1,7 +1,7 @@
 
 import json
 import sys
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .retriever import retrieve_code
@@ -94,6 +94,12 @@ Analyze the task and propose the smallest correct repair.
                 return f"Rejected invalid edit: {edit}"
 
         return json.dumps(reply, indent=2)
+
+    except HTTPError as error:
+        return f"Ollama returned an error: {error}. Is the model downloaded?"
+
+    except TimeoutError:
+        return "The model took too long to reply. Try again."
 
     except URLError as error:
         return (

@@ -4,6 +4,7 @@ import json
 import sys
 from pathlib import Path
 
+from .applier import file_hash
 from .generator import generate_repair
 from .modifier import apply_edits
 from .validator import validate
@@ -31,6 +32,11 @@ def repair(repo_path, task):
             if any(is_test_file(edit["file"]) for edit in edits):
                 raise ValueError("Test files must not be edited.")
             copy, diff = apply_edits(repo_path, edits)
+            # Remember how the original files looked, for the apply step.
+            originals = {
+                edit["file"]: file_hash(Path(repo_path) / edit["file"])
+                for edit in edits
+            }
         except json.JSONDecodeError:
             error = answer
             log.append(f"Attempt {attempt}: {answer}")
@@ -53,6 +59,7 @@ def repair(repo_path, task):
                     "diff": diff,
                     "summary": summary,
                     "copy_path": str(copy),
+                    "originals": originals,
                     "log": log,
                 }
             error = f"{diff}\n{output}"
